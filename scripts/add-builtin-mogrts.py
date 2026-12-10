@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts the built-in Premiere templates into SubLee-update.zip (as SubFlow/mogrt/).
 
-1. In After Effects 2024: SubLee panel -> Styles -> Advanced -> "Build built-in templates for Premiere".
+1. In After Effects 2026: SubLee panel -> Styles -> Advanced -> "Build built-in templates for Premiere".
    The templates land in ~/.subflow/mogrt-builtin together with params.json.
 2. From the repository root:  python3 scripts/add-builtin-mogrts.py ~/.subflow/mogrt-builtin
    Old SubFlow/mogrt/ entries in the zip are replaced. Nothing else in the zip changes.
