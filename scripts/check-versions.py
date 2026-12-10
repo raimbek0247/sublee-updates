@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Checks that every version number in update.json and SubLee-update.zip is the same.
+"""Checks that every version number in update.json and SubLee-update.zip is the same,
+and that size/sha256 in update.json (when present) match the archive.
 
 Run from the repository root: python3 scripts/check-versions.py
 """
+import hashlib
 import json
+import os
 import re
 import sys
 import zipfile
@@ -33,10 +36,23 @@ def main():
         found["resolve/manifest.xml"] = m.group(1) if m else None
         found["resolve/package.json"] = json.loads(read("resolve/package.json")).get("version")
 
+    bad = False
+    if "sha256" in upd or "size" in upd:
+        size = os.path.getsize(zip_name)
+        with open(zip_name, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+        print(f"{'update.json size':32} {upd.get('size')} (archive: {size})")
+        print(f"{'update.json sha256':32} {upd.get('sha256')}")
+        if upd.get("size") != size or upd.get("sha256") != digest:
+            print(f"\nsize/sha256 in update.json do not match {zip_name} (actual sha256 {digest}). Update them.")
+            bad = True
+
     for k, v in found.items():
         print(f"{k:32} {v}")
     if len(set(found.values())) != 1:
         print("\nVersion numbers differ. Set the same number everywhere before publishing.")
+        return 1
+    if bad:
         return 1
     print("\nOK: all versions match.")
     return 0

@@ -1,1 +1,7 @@
-{ "version": "2.3.6", "zip": "SubLee-update.zip", "restart": false }
+{
+  "version": "2.3.6",
+  "zip": "SubLee-update.zip",
+  "restart": false,
+  "size": 267238,
+  "sha256": "cfaa39378237d300a204fab685cb844c57178061ad94daad41d189b1cd566d55"
+}
