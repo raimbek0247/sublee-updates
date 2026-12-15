@@ -1,0 +1,10 @@
+{
+  "provider": "sublee",
+  "serverUrl": "https://sublee-license.sublee-server.workers.dev",
+  "buyUrl": "",
+  "manageUrl": "https://app.gumroad.com/library",
+  "supportEmail": "",
+  "graceDays": 7,
+  "recheckHours": 12,
+  "maxDevices": 3
+}
