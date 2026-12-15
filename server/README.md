@@ -29,7 +29,7 @@ node sublee-keys.js keygen D:\sublee-keys        # папка ВНЕ репоз�
 ## Один раз: сервер на Cloudflare (бесплатно)
 
 1. Зарегистрируйся на cloudflare.com. Поставь Node.js, затем `npm i -g wrangler` и `wrangler login`.
-2. `cd server`, затем `wrangler kv namespace create LIC` и вставь выданный `id` в `wrangler.toml`.
+2. `cd server`, затем `wrangler kv namespace create LIC` и раскомментируй блок `[[kv_namespaces]]` в `wrangler.toml` с выданным `id` (или согласись, чтобы wrangler добавил его сам).
 3. В `wrangler.toml` впиши `GUMROAD_PRODUCT_ID` (Gumroad → товар → Content → License key → product_id).
 4. Секреты:
    ```

@@ -7,6 +7,8 @@ GUMROAD_PRODUCT_ID = ""   # product_id товара-подписки в Gumroad
 MAX_DEVICES = "3"
 GRACE_DAYS = "7"
 
-[[kv_namespaces]]
-binding = "LIC"
-id = ""                   # wrangler kv namespace create LIC → вставить id сюда
+# Хранилище: выполни `npx wrangler kv namespace create LIC` и раскомментируй три строки ниже с выданным id
+# (пустой id wrangler 4 не принимает).
+# [[kv_namespaces]]
+# binding = "LIC"
+# id = "<id из ответа>"
