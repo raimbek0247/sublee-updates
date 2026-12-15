@@ -1,0 +1,12 @@
+name = "sublee-license"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+GUMROAD_PRODUCT_ID = ""   # product_id товара-подписки в Gumroad
+MAX_DEVICES = "3"
+GRACE_DAYS = "7"
+
+[[kv_namespaces]]
+binding = "LIC"
+id = ""                   # wrangler kv namespace create LIC → вставить id сюда
