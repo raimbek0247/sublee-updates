@@ -9,7 +9,7 @@
  *    поэтому подделать ответ «подписка активна» на компьютере пользователя нельзя.
  *
  * Настройки (wrangler.toml и `wrangler secret put`):
- *  vars:    GUMROAD_PRODUCT_ID, MAX_DEVICES (3), GRACE_DAYS (7)
+ *  vars:    GUMROAD_PRODUCT_ID, MAX_DEVICES (3), GRACE_DAYS (7), SEEN_DAYS (3, как часто обновлять «был в сети»)
  *  secrets: LICENSE_PRIVATE_KEY (PKCS8 PEM из scripts/sublee-keys.js), ADMIN_TOKEN (длинная случайная строка)
  *  KV:      LIC
  *
@@ -85,15 +85,20 @@ async function license(env, b) {
 
   const now = Date.now(), max = Number(env.MAX_DEVICES || 3);
   const d = await getDevices(env, kh);
-  let dev = d.devices.find((x) => x.m === m);
+  let dev = d.devices.find((x) => x.m === m), changed = false;
   if (!dev) {
     if (g.st === 'active' && max > 0 && d.devices.length >= max)
       return json({ error: 'Достигнут лимит компьютеров.', code: 'devices', devices: d.devices.map((x) => ({ name: x.name, seen: x.seen })) });
     dev = { m, name: String(b.name || '').slice(0, 40), at: now };
     d.devices.push(dev);
+    changed = true;
   }
-  dev.seen = now; dev.ver = String(b.ver || '').slice(0, 20);
-  await putDevices(env, kh, d);
+  const ver = String(b.ver || '').slice(0, 20);
+  if (dev.ver !== ver) { dev.ver = ver; changed = true; }
+  /* Бесплатный KV даёт 1000 записей в сутки. Плагин проверяет ключ раз в 12 ч, поэтому пишем только при
+   * изменении списка или версии, а «когда был в сети» обновляем не чаще раза в SEEN_DAYS дней. */
+  if (!dev.seen || now - dev.seen > Number(env.SEEN_DAYS || 3) * DAY) { dev.seen = now; changed = true; }
+  if (changed) await putDevices(env, kh, d);
 
   const grace = Number(env.GRACE_DAYS || 7) * DAY;
   const token = await makeToken(env, { v: 1, kh, m, st: g.st, msg: g.msg, warn: g.warn, email: g.email, iat: now, exp: now + grace });
@@ -111,9 +116,18 @@ async function deactivate(env, b) {
   return json({ ok: true });
 }
 
+/* сравнение токена за постоянное время: сравниваем хеши, а не строки */
+async function sameSecret(a, b) {
+  const [x, y] = await Promise.all([a, b].map((v) => crypto.subtle.digest('SHA-256', enc.encode(String(v)))));
+  const p = new Uint8Array(x), q = new Uint8Array(y);
+  let diff = 0;
+  for (let i = 0; i < p.length; i++) diff |= p[i] ^ q[i];
+  return diff === 0;
+}
+
 async function admin(env, req, b) {
   const auth = req.headers.get('authorization') || '';
-  if (!env.ADMIN_TOKEN || env.ADMIN_TOKEN.length < 24 || auth !== 'Bearer ' + env.ADMIN_TOKEN) return json({ error: 'forbidden' }, 403);
+  if (!env.ADMIN_TOKEN || env.ADMIN_TOKEN.length < 24 || !(await sameSecret(auth, 'Bearer ' + env.ADMIN_TOKEN))) return json({ error: 'forbidden' }, 403);
   const kh = b.kh ? String(b.kh) : await keyHash(b.key || '');
   if (b.action === 'devices') return json({ kh, revoked: await env.LIC.get('r:' + kh, 'json'), ...(await getDevices(env, kh)) });
   if (b.action === 'reset') { await env.LIC.delete('d:' + kh); return json({ ok: true, kh }); }

@@ -44,8 +44,11 @@ node sublee-keys.js keygen D:\sublee-keys        # папка ВНЕ репоз�
 ```json
 { "provider": "sublee", "serverUrl": "https://sublee-license.<имя>.workers.dev",
   "buyUrl": "https://<ты>.gumroad.com/l/sublee", "manageUrl": "https://app.gumroad.com/library",
-  "supportEmail": "", "graceDays": 7, "recheckHours": 12, "maxDevices": 3 }
+  "supportEmail": "", "graceDays": 7, "recheckHours": 12, "maxDevices": 3,
+  "updateUrl": "https://raw.githubusercontent.com/<ты>/<публичный репозиторий релизов>/main/update.json" }
 ```
+`updateUrl` вшивается в `version.json`: без него сборка не пойдёт, иначе кнопка обновления у покупателя будет пустой.
+Сборка с `provider: "demo"` тоже остановится (демо-ключ пускает любого); для теста есть флаг `--allow-demo`.
 
 ```
 node scripts/build-release.js --src <читаемая папка SubFlow или zip> --keys D:\sublee-keys --license license-config.json --out out

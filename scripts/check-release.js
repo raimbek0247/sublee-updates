@@ -3,6 +3,7 @@
  * Проверяет, что в репозитории лежит защищённый релиз (запускается в CI перед публикацией):
  *  - update.json содержит size, sha256 и подпись sig, и они сходятся с SubLee-update.zip;
  *  - архив собран scripts/build-release.js: есть SubFlow/integrity.json, ключи вшиты, исходники обфусцированы;
+ *  - в SubFlow/version.json вшит адрес обновлений https://… (updateUrl);
  *  - если в репозитории есть keys/release-public.pem, подписи update.json и integrity.json проверяются им.
  * Только встроенные модули Node: зависимостей ставить не нужно.
  */
@@ -46,6 +47,15 @@ if (!eng || eng.includes('/*@SUBLEE_RELEASE_PUBKEY@*/')) problems.push('js/engin
 if (!lic || lic.includes('/*@SUBLEE_BUILD@*/')) problems.push('js/license.js без вшитых настроек подписки');
 if (lic && /function checkIntegrity|verifyGumroad/.test(lic)) problems.push('js/license.js не обфусцирован');
 if (get('license-config.json')) problems.push('в релизе остался license-config.json');
+{
+  let vj = null;
+  try { vj = JSON.parse(String(get('version.json') || '')); } catch (e) { /* ниже */ }
+  if (!vj) problems.push('в архиве нет читаемого SubFlow/version.json');
+  else {
+    if (String(vj.version) !== String(upd.version)) problems.push('версия в архиве (' + vj.version + ') ≠ update.json (' + upd.version + ')');
+    if (!/^https:\/\/\S+$/.test(String(vj.updateUrl || ''))) problems.push('в version.json не вшит адрес обновлений (updateUrl): кнопка обновления у покупателя будет пустой');
+  }
+}
 
 if (fs.existsSync('keys/release-public.pem')) {
   const pub = fs.readFileSync('keys/release-public.pem', 'utf8');

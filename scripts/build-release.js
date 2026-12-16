@@ -4,7 +4,8 @@
  *
  *   cd scripts && npm ci
  *   node build-release.js --src <папка SubFlow | архив .zip> --keys <папка с ключами> --license <license-config.json> \
- *        --out <папка> [--url-zip SubLee-update.zip] [--restart] [--no-obfuscate]
+ *        --out <папка> [--update-url https://…/update.json] [--url-zip SubLee-update.zip] [--restart]
+ *        [--log-keep 5] [--no-obfuscate] [--allow-demo]
  *
  * Что делает:
  *  1. копирует плагин во временную папку;
@@ -12,6 +13,10 @@
  *  3. обфусцирует js/license.js, js/engine.js, js/secrets.js (сильно) и js/app.js (легко);
  *  4. пишет SubFlow/integrity.json: SHA-256 каждого файла, подписанный release-private.pem;
  *  5. собирает SubLee-update.zip и подписанный update.json (version, size, sha256, sig).
+ *
+ * Адрес обновлений (updateUrl из license-config.json или --update-url) вшивается в version.json, чтобы кнопка
+ * обновления у покупателя работала без настроек. В version.json для покупателя остаются только последние
+ * записи журнала изменений (--log-keep, по умолчанию 5).
  *
  * Читаемые исходники в релиз не попадают: храни их отдельно (не в публичном репозитории).
  */
@@ -57,6 +62,9 @@ if (!['sublee', 'gumroad', 'demo'].includes(cfg.provider)) die('provider в lice
 if (cfg.provider === 'sublee' && !/^https:\/\//.test(cfg.serverUrl || '')) die('для provider "sublee" нужен serverUrl https://…');
 if (cfg.provider === 'sublee' && !licensePub) die('для provider "sublee" нужен license-public.pem');
 if (cfg.provider === 'gumroad' && !cfg.productId) die('для provider "gumroad" нужен productId');
+if (cfg.provider === 'demo' && !arg('allow-demo', false)) die('provider "demo" пускает любого с демо-ключом: такой релиз выкладывать нельзя (для теста добавь --allow-demo)');
+const updateUrl = String(arg('update-url', '') || lc.updateUrl || '').trim();
+if (!/^https:\/\/[^\s]+$/.test(updateUrl)) die('нужен адрес обновлений https://…/update.json: поле updateUrl в license-config.json или --update-url');
 const BUILD = { version: ver, cfg, licenseKey: licensePub, releaseKey: releasePub };
 
 function bake(rel, marker, replacement) {
@@ -69,6 +77,15 @@ bake('js/license.js', 'var BUILD = null; /*@SUBLEE_BUILD@*/', 'var BUILD = ' + J
 bake('js/engine.js', "var UPDATE_PUBKEY = ''; /*@SUBLEE_RELEASE_PUBKEY@*/", 'var UPDATE_PUBKEY = ' + JSON.stringify(releasePub) + ';');
 fs.rmSync(path.join(root, 'license-config.json'), { force: true });
 
+/* 2б. адрес обновлений и короткий журнал изменений для покупателя */
+{
+  const vp = path.join(root, 'version.json'), vj = JSON.parse(read(vp));
+  vj.updateUrl = updateUrl;
+  const keep = Number(arg('log-keep', 5));
+  if (Array.isArray(vj.log) && keep > 0) vj.log = vj.log.slice(0, keep);
+  fs.writeFileSync(vp, JSON.stringify(vj, null, 2) + '\n');
+}
+
 /* 3. обфускация */
 if (obfuscate) {
   const JO = require('javascript-obfuscator');
@@ -76,7 +93,9 @@ if (obfuscate) {
     target: 'node', compact: true, controlFlowFlattening: true, controlFlowFlatteningThreshold: 0.5,
     deadCodeInjection: true, deadCodeInjectionThreshold: 0.2, stringArray: true, stringArrayEncoding: ['base64'],
     stringArrayThreshold: 1, splitStrings: true, splitStringsChunkLength: 8, identifierNamesGenerator: 'hexadecimal',
-    renameGlobals: true,   // модули CommonJS: «глобальные» имена на самом деле локальны для файла selfDefending: false, transformObjectKeys: true, numbersToExpressions: true, unicodeEscapeSequence: false,
+    // модули CommonJS: «глобальные» имена на самом деле локальны для файла
+    renameGlobals: true,
+    selfDefending: false, transformObjectKeys: true, numbersToExpressions: true, unicodeEscapeSequence: false,
   };
   const light = {
     target: 'browser', compact: true, controlFlowFlattening: false, deadCodeInjection: false, stringArray: true,
