@@ -6,5 +6,8 @@
   "supportEmail": "",
   "graceDays": 7,
   "recheckHours": 12,
-  "maxDevices": 3
+  "maxDevices": 3,
+  "serverUrls": [
+    "https://sublee-license-proxy.vercel.app"
+  ]
 }
