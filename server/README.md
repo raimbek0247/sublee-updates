@@ -45,7 +45,7 @@ node sublee-keys.js keygen D:\sublee-keys        # папка ВНЕ репоз�
 { "provider": "sublee", "serverUrl": "https://sublee-license.<имя>.workers.dev",
   "buyUrl": "https://<ты>.gumroad.com/l/sublee", "manageUrl": "https://app.gumroad.com/library",
   "supportEmail": "", "graceDays": 7, "recheckHours": 12, "maxDevices": 3,
-  "updateUrl": "https://raw.githubusercontent.com/<ты>/<публичный репозиторий релизов>/main/update.json" }
+  "updateUrl": "https://raw.githubusercontent.com/raimbek0247/sublee-releases/main/update.json" }
 ```
 `updateUrl` вшивается в `version.json`: без него сборка не пойдёт, иначе кнопка обновления у покупателя будет пустой.
 Сборка с `provider: "demo"` тоже остановится (демо-ключ пускает любого); для теста есть флаг `--allow-demo`.
@@ -53,10 +53,10 @@ node sublee-keys.js keygen D:\sublee-keys        # папка ВНЕ репоз�
 ```
 node scripts/build-release.js --src <читаемая папка SubFlow или zip> --keys D:\sublee-keys --license license-config.json --out out
 ```
-В `out/` будут `SubLee-update.zip` и подписанный `update.json`: их и загружаешь в репозиторий.
+В `out/` будут `SubLee-update.zip` и подписанный `update.json`: их загружаешь в публичный репозиторий `sublee-releases` (CI там проверит подпись).
 `node scripts/check-release.js` (и CI) проверяет, что релиз подписан, обфусцирован и с вшитыми ключами.
 
-**Читаемые исходники храни отдельно** (приватный репозиторий или своя папка). Этот репозиторий публичный: в релиз уходит только обфусцированная сборка.
+**Читаемые исходники храни отдельно.** `sublee-updates` теперь приватный (исходники, dev-сборки), а публичный `sublee-releases` получает только обфусцированные подписанные сборки.
 
 Проверка без сети: `node scripts/test-protection.js <папка SubFlow>` собирает релиз тестовыми ключами и пробует обходы.
 

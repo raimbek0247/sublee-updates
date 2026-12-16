@@ -9,5 +9,6 @@
   "maxDevices": 3,
   "serverUrls": [
     "https://sublee-license-proxy.vercel.app"
-  ]
+  ],
+  "updateUrl": "https://raw.githubusercontent.com/raimbek0247/sublee-releases/main/update.json"
 }

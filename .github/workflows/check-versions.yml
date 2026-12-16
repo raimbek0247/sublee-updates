@@ -11,5 +11,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: All version numbers match
         run: python3 scripts/check-versions.py
-      - name: Release is signed, checked and obfuscated
-        run: node scripts/check-release.js
+      # Подписанные релизы проверяет CI в публичном репозитории sublee-releases (scripts/check-release.js там).
+      # Здесь лежат исходники и dev-сборки, поэтому эту проверку тут не запускаем.
