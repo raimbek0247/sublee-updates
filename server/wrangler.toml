@@ -3,12 +3,12 @@ main = "worker.js"
 compatibility_date = "2026-12-01"
 
 [vars]
-GUMROAD_PRODUCT_ID = ""   # product_id товара-подписки в Gumroad
+GUMROAD_PRODUCT_ID = "Nnkr184LztPdjSxDqEFHlw=="   # product_id товара-подписки в Gumroad
 MAX_DEVICES = "3"
 GRACE_DAYS = "7"
 
 # Хранилище: выполни `npx wrangler kv namespace create LIC` и раскомментируй три строки ниже с выданным id
 # (пустой id wrangler 4 не принимает).
-# [[kv_namespaces]]
-# binding = "LIC"
-# id = "<id из ответа>"
+[[kv_namespaces]]
+binding = "LIC"
+id = "3feb3f0ce942466fbd633e878c10b50b"
