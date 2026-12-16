@@ -51,7 +51,7 @@ if (!/^\d+(\.\d+){0,3}$/.test(ver)) die('нет версии в version.json');
 /* 2. вшиваем настройки и ключи */
 const lc = JSON.parse(read(licFile));
 const cfg = {};
-['provider', 'productId', 'serverUrl', 'buyUrl', 'manageUrl', 'supportEmail', 'graceDays', 'recheckHours', 'maxDevices'].forEach((k) => { if (lc[k] !== undefined) cfg[k] = lc[k]; });
+['provider', 'productId', 'serverUrl', 'serverUrls', 'buyUrl', 'manageUrl', 'supportEmail', 'graceDays', 'recheckHours', 'maxDevices'].forEach((k) => { if (lc[k] !== undefined) cfg[k] = lc[k]; });
 cfg.provider = String(cfg.provider || '').toLowerCase();
 if (!['sublee', 'gumroad', 'demo'].includes(cfg.provider)) die('provider в license-config.json должен быть sublee, gumroad или demo');
 if (cfg.provider === 'sublee' && !/^https:\/\//.test(cfg.serverUrl || '')) die('для provider "sublee" нужен serverUrl https://…');

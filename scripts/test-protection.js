@@ -26,7 +26,7 @@ function ok(cond, name) { if (cond) { pass++; console.log('  ✓ ' + name); } el
 
 cp.execFileSync(process.execPath, [path.join(__dirname, 'sublee-keys.js'), 'keygen', KEYS], { stdio: 'ignore' });
 const licCfg = path.join(tmp, 'license-config.json');
-fs.writeFileSync(licCfg, JSON.stringify({ provider: 'sublee', serverUrl: 'https://lic.test', buyUrl: 'https://example.com/buy', maxDevices: 3, graceDays: 7 }));
+fs.writeFileSync(licCfg, JSON.stringify({ provider: 'sublee', serverUrl: 'https://down.test', serverUrls: ['https://lic.test'], buyUrl: 'https://example.com/buy', maxDevices: 3, graceDays: 7 }));
 cp.execFileSync(process.execPath, [path.join(__dirname, 'build-release.js'), '--src', SRC, '--keys', KEYS, '--license', licCfg, '--out', OUT], { stdio: 'inherit' });
 
 /* ---------------- сервер в памяти */
@@ -50,8 +50,8 @@ https.request = function (url, opts, cb) {
   req.setTimeout = () => req; req.destroy = () => {};
   req.end = (b) => {
     body = b || '';
-    if (!online) return setImmediate(() => req.emit('error', Object.assign(new Error('offline'), { code: 'ENOTFOUND' })));
     const u = new URL(url);
+    if (!online || u.hostname === 'down.test') return setImmediate(() => req.emit('error', Object.assign(new Error('offline'), { code: 'ENOTFOUND' })));
     worker.fetch(new Request(u.toString(), { method: 'POST', body, headers: opts.headers }), env).then(async (r) => {
       const res = new EventEmitter(); res.statusCode = r.status; cb(res);
       const txt = await r.text(); res.emit('data', Buffer.from(txt)); res.emit('end');
@@ -85,7 +85,7 @@ const stFile = path.join(HOME, '.subflow', 'license.json');
   await L.activate('ENDED-KEY').then(() => ok(false, 'кончилась'), (e) => ok(/закончилась/.test(e.message), 'закончившаяся подписка отклонена'));
   await L.activate('REFUND-KEY').then(() => ok(false, 'refund'), (e) => ok(/возвращена/.test(e.message), 'возврат денег отклонён'));
   const s1 = await L.activate('GOOD-KEY');
-  ok(s1.active === true, 'настоящий ключ активирован');
+  ok(s1.active === true, 'настоящий ключ активирован (основной адрес недоступен, сработал запасной)');
   const E1 = await E.transcribeClip({ input: '/nonexistent', settings: {} }).catch((e) => e.message);
   ok(!/Подписка|изменены/.test(E1), 'engine пускает с активной подпиской (' + E1.slice(0, 40) + '…)');
 
@@ -111,6 +111,7 @@ const stFile = path.join(HOME, '.subflow', 'license.json');
   online = false;
   Date.now = () => realNow() + 3 * 86400000; ({ L } = load());
   ok(L.status().active && L.status().offline, '3 дня без интернета: работает');
+  await L.check().then((s) => ok(s.active && /VPN/.test(s.netError || ''), 'без связи: подсказка про другой интернет / VPN'));
   Date.now = () => realNow() + 8 * 86400000; ({ L } = load());
   ok(!L.status().active && L.status().reason === 'offline', '8 дней без интернета: блок');
   Date.now = () => realNow() - 5 * 86400000; ({ L } = load());
