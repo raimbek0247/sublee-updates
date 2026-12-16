@@ -1,0 +1,9 @@
+{
+  "name": "sublee-release-tools",
+  "private": true,
+  "description": "Сборка релиза SubLee: обфускация, подпись integrity.json и update.json",
+  "dependencies": {
+    "adm-zip": "0.5.18",
+    "javascript-obfuscator": "4.2.2"
+  }
+}

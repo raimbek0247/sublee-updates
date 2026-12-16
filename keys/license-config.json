@@ -1,0 +1,13 @@
+{
+  "provider": "sublee",
+  "serverUrl": "https://sublee-license.sublee-server.workers.dev",
+  "buyUrl": "https://raimbek1.gumroad.com/l/kkdtev",
+  "manageUrl": "https://app.gumroad.com/library",
+  "supportEmail": "",
+  "graceDays": 7,
+  "recheckHours": 12,
+  "maxDevices": 3,
+  "serverUrls": [
+    "https://sublee-license-proxy.vercel.app"
+  ]
+}
