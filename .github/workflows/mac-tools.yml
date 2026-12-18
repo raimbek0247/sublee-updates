@@ -6,6 +6,7 @@ name: Mac tools (ffmpeg + whisper-cli)
 # ffmpeg собирается только из LGPL-частей (+ LAME, тоже LGPL); исходники и ключи сборки — в README архива.
 on:
   push:
+    branches: ['**']              # без этого при заданных tags сборка шла бы только по тегам
     paths: ['.github/workflows/mac-tools.yml']
     tags: ['mac-tools-*']
 
@@ -114,7 +115,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat *.sha256
-          gh release create "$GITHUB_REF_NAME" sublee-tools-macos-*.tar.gz* --repo "$GITHUB_REPOSITORY" \
+          cat ./*.sha256
+          gh release create "$GITHUB_REF_NAME" ./sublee-tools-macos-*.tar.gz* --repo "$GITHUB_REPOSITORY" \
             --title "SubLee: ffmpeg и whisper для Mac ($GITHUB_REF_NAME)" \
-            --notes "Сборки для установщика SubLee на Mac (Apple Silicon и Intel). Ставятся install.command, вручную скачивать не нужно. $(cat *.sha256 | tr '\n' ' ')"
+            --notes "Сборки для установщика SubLee на Mac (Apple Silicon и Intel). Ставятся install.command, вручную скачивать не нужно. $(cat ./*.sha256 | tr '\n' ' ')"

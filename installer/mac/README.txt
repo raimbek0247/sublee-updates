@@ -6,7 +6,7 @@ SubLee для After Effects — установка на Mac
 3. Напиши  bash  и пробел, перетащи в окно файл install.command из распакованной папки и нажми Enter.
 4. Установщик сам:
    • поставит панель SubLee и разрешит её в After Effects;
-   • поставит ffmpeg и whisper через Homebrew (если Homebrew нет, предложит его поставить — понадобится пароль от Mac);
+   • скачает ffmpeg и whisper (для Mac с чипом M и с Intel; Homebrew и пароль администратора не нужны);
    • скачает модель распознавания (547 МБ). Лёгкая модель (181 МБ):  bash install.command --model light
 5. Перезапусти After Effects: Window → Extensions → SubLee. Введи ключ из письма о покупке (Cmd+V работает).
 
@@ -24,7 +24,7 @@ SubLee for After Effects — installing on a Mac
 3. Type  bash  and a space, drag install.command from the unzipped folder into the window, press Enter.
 4. The installer will:
    • install the SubLee panel and allow it in After Effects;
-   • install ffmpeg and whisper with Homebrew (if Homebrew is missing it offers to install it; you'll need your Mac password);
+   • download ffmpeg and whisper (for Apple Silicon and Intel Macs; no Homebrew or admin password needed);
    • download the speech model (547 MB). Light model (181 MB):  bash install.command --model light
 5. Restart After Effects: Window → Extensions → SubLee. Enter the key from your purchase email (Cmd+V works).
 

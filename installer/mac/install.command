@@ -8,13 +8,13 @@
 #   1. копирует панель SubFlow в ~/Library/Application Support/Adobe/CEP/extensions (папка пользователя:
 #      туда автообновление SubLee может писать без прав администратора);
 #   2. снимает с неё карантин macOS и включает неподписанные панели в After Effects (PlayerDebugMode);
-#   3. ставит ffmpeg и whisper-cpp через Homebrew (если их ещё нет);
+#   3. ставит ffmpeg и whisper-cli (свои сборки для Apple Silicon и Intel; Homebrew не нужен);
 #   4. скачивает модель распознавания в ~/.subflow/models и проверяет её SHA-256;
 #   5. пробует распознать секунду тишины, чтобы убедиться, что whisper запускается.
 #
 # Ключи:  --model accurate|light|skip   модель (по умолчанию accurate, 547 МБ; light — 181 МБ)
 #         --no-tools                     не ставить ffmpeg и whisper
-#         --yes                          ничего не спрашивать (Homebrew тогда должен уже стоять)
+#         --yes                          ничего не спрашивать
 #         --source <папка SubFlow | SubLee-update.zip>
 #         --skip-test                    не запускать пробное распознавание
 #
@@ -155,29 +155,49 @@ find_brew() {
   return 1
 }
 
+# Свои сборки ffmpeg и whisper-cli (GitHub Actions этого репозитория, без Homebrew и пароля администратора).
+# Homebrew для Mac с Intel больше не выпускает готовых программ, поэтому на него не полагаемся.
+TOOLS_BASE="https://github.com/raimbek0247/sublee-updates/releases/download/mac-tools-1"
+case "$(uname -m)" in
+  arm64)  TOOLS_FILE="sublee-tools-macos-arm64.tar.gz";  TOOLS_SHA="@SHA_ARM64@" ;;
+  x86_64) TOOLS_FILE="sublee-tools-macos-x86_64.tar.gz"; TOOLS_SHA="@SHA_X86_64@" ;;
+  *) TOOLS_FILE=""; TOOLS_SHA="" ;;
+esac
+
+install_bundle() {
+  [ -n "$TOOLS_FILE" ] || return 1
+  say_ "  Скачиваю ffmpeg и whisper ($TOOLS_FILE)…"
+  /usr/bin/curl -fL --retry 5 --retry-delay 3 -s -S -o "$TMP/$TOOLS_FILE" "$TOOLS_BASE/$TOOLS_FILE" >> "$LOG" 2>&1 || { warn "Не удалось скачать $TOOLS_BASE/$TOOLS_FILE"; return 1; }
+  [ "$(/usr/bin/shasum -a 256 "$TMP/$TOOLS_FILE" | cut -d' ' -f1)" = "$TOOLS_SHA" ] || { warn "Архив ffmpeg/whisper скачался с ошибкой (контрольная сумма)"; return 1; }
+  /usr/bin/tar -xzf "$TMP/$TOOLS_FILE" -C "$TMP" >> "$LOG" 2>&1 || return 1
+  mkdir -p "$HOME/.subflow/bin"
+  local b
+  for b in ffmpeg whisper-cli; do
+    if [ "$b" = ffmpeg ] && [ -n "$FFMPEG" ]; then continue; fi
+    if [ "$b" = whisper-cli ] && [ -n "$WHISPER" ]; then continue; fi
+    /bin/cp -f "$TMP/sublee-tools/$b" "$HOME/.subflow/bin/$b" || return 1
+    /bin/chmod 755 "$HOME/.subflow/bin/$b"
+    /usr/bin/xattr -d com.apple.quarantine "$HOME/.subflow/bin/$b" 2>/dev/null
+  done
+  /bin/mkdir -p "$HOME/.subflow/bin/licenses" && /bin/cp -f "$TMP/sublee-tools/licenses/"* "$TMP/sublee-tools/README.txt" "$HOME/.subflow/bin/licenses/" 2>/dev/null
+  return 0
+}
+
 FFMPEG="$(find_bin ffmpeg)"; WHISPER="$(find_bin whisper-cli whisper-cpp)"
 if [ "$INSTALL_TOOLS" = 1 ] && { [ -z "$FFMPEG" ] || [ -z "$WHISPER" ]; }; then
-  BREW="$(find_brew)"
-  if [ -z "$BREW" ]; then
-    say_ "  Для ffmpeg и whisper нужен Homebrew (менеджер программ для Mac, brew.sh)."
-    say_ "  Его установка спросит пароль администратора Mac и может занять 5–15 минут."
-    if [ "$ASSUME_YES" = 0 ] && [ -t 0 ] && ask "Установить Homebrew сейчас?"; then
-      /bin/bash -c "$(/usr/bin/curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || fail "Homebrew не установился. Установи его с brew.sh и запусти этот установщик снова."
-      BREW="$(find_brew)"
+  if ! install_bundle; then
+    BREW="$(find_brew)"
+    if [ -n "$BREW" ] && [ "$(uname -m)" = arm64 ]; then
+      say_ "  Пробую через Homebrew…"
+      PKGS=""; [ -z "$FFMPEG" ] && PKGS="$PKGS ffmpeg"; [ -z "$WHISPER" ] && PKGS="$PKGS whisper-cpp"
+      # shellcheck disable=SC2086
+      HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 "$BREW" install $PKGS >> "$LOG" 2>&1
     fi
-    [ -n "$BREW" ] || fail "Нет Homebrew. Установи его с https://brew.sh и запусти этот установщик снова. (Распознавание через OpenAI тоже требует ffmpeg.)"
   fi
-  ok "Homebrew: $BREW"
-  PKGS=""
-  [ -z "$FFMPEG" ] && PKGS="$PKGS ffmpeg"
-  [ -z "$WHISPER" ] && PKGS="$PKGS whisper-cpp"
-  say_ "  Ставлю:$PKGS (несколько минут)…"
-  # shellcheck disable=SC2086
-  HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 "$BREW" install $PKGS 2>&1 | tee -a "$LOG" | grep -E '^(==>|Error|Warning)' || true
   FFMPEG="$(find_bin ffmpeg)"; WHISPER="$(find_bin whisper-cli whisper-cpp)"
 fi
-[ -n "$FFMPEG" ] && ok "ffmpeg: $FFMPEG" || { [ "$INSTALL_TOOLS" = 1 ] && fail "ffmpeg не установился (см. журнал)"; warn "ffmpeg не найден"; }
-[ -n "$WHISPER" ] && ok "whisper: $WHISPER" || { [ "$INSTALL_TOOLS" = 1 ] && fail "whisper-cpp не установился (см. журнал)"; warn "whisper не найден"; }
+[ -n "$FFMPEG" ] && ok "ffmpeg: $FFMPEG" || { [ "$INSTALL_TOOLS" = 1 ] && fail "ffmpeg не установился. Проверь интернет и запусти установщик снова."; warn "ffmpeg не найден"; }
+[ -n "$WHISPER" ] && ok "whisper: $WHISPER" || { [ "$INSTALL_TOOLS" = 1 ] && fail "whisper не установился. Проверь интернет и запусти установщик снова."; warn "whisper не найден"; }
 
 # ---------------------------------------------------------------- 4. модель
 step "4/5 Модель распознавания"
