@@ -19,6 +19,7 @@ jobs:
       matrix:
         os: [macos-latest, macos-15-intel]   # Apple Silicon и Intel
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     env:
       BUILD: ${{ github.event.inputs.build || 'tests/mac/SubLee-test-build.zip' }}
     steps:
@@ -48,6 +49,9 @@ jobs:
         run: |
           bash installer/mac/uninstall.command
           test ! -d "$HOME/Library/Application Support/Adobe/CEP/extensions/SubFlow"
+      - name: Журнал установки (при ошибке)
+        if: failure()
+        run: tail -n 150 ~/.subflow/install-mac.log || true
       - name: Журнал установки
         if: always()
         uses: actions/upload-artifact@v4
