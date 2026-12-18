@@ -155,21 +155,19 @@ find_brew() {
   return 1
 }
 
-# Свои сборки ffmpeg и whisper-cli (GitHub Actions этого репозитория, без Homebrew и пароля администратора).
-# Homebrew для Mac с Intel больше не выпускает готовых программ, поэтому на него не полагаемся.
-TOOLS_BASE="https://github.com/raimbek0247/sublee-updates/releases/download/mac-tools-1"
+# Свои сборки ffmpeg и whisper-cli лежат в архиве установки (папка tools, собраны GitHub Actions этого репозитория):
+# без Homebrew и пароля администратора. Homebrew для Mac с Intel больше не выпускает готовых программ.
 case "$(uname -m)" in
-  arm64)  TOOLS_FILE="sublee-tools-macos-arm64.tar.gz";  TOOLS_SHA="@SHA_ARM64@" ;;
-  x86_64) TOOLS_FILE="sublee-tools-macos-x86_64.tar.gz"; TOOLS_SHA="@SHA_X86_64@" ;;
-  *) TOOLS_FILE=""; TOOLS_SHA="" ;;
+  arm64)  TOOLS_FILE="sublee-tools-macos-arm64.tar.gz" ;;
+  x86_64) TOOLS_FILE="sublee-tools-macos-x86_64.tar.gz" ;;
+  *) TOOLS_FILE="" ;;
 esac
+TOOLS_ARCHIVE="${SUBLEE_TOOLS_DIR:-$SCRIPT_DIR/tools}/$TOOLS_FILE"
 
 install_bundle() {
-  [ -n "$TOOLS_FILE" ] || return 1
-  say_ "  Скачиваю ffmpeg и whisper ($TOOLS_FILE)…"
-  /usr/bin/curl -fL --retry 5 --retry-delay 3 -s -S -o "$TMP/$TOOLS_FILE" "$TOOLS_BASE/$TOOLS_FILE" >> "$LOG" 2>&1 || { warn "Не удалось скачать $TOOLS_BASE/$TOOLS_FILE"; return 1; }
-  [ "$(/usr/bin/shasum -a 256 "$TMP/$TOOLS_FILE" | cut -d' ' -f1)" = "$TOOLS_SHA" ] || { warn "Архив ffmpeg/whisper скачался с ошибкой (контрольная сумма)"; return 1; }
-  /usr/bin/tar -xzf "$TMP/$TOOLS_FILE" -C "$TMP" >> "$LOG" 2>&1 || return 1
+  [ -n "$TOOLS_FILE" ] && [ -f "$TOOLS_ARCHIVE" ] || { warn "В архиве установки нет tools/$TOOLS_FILE"; return 1; }
+  say_ "  Ставлю ffmpeg и whisper из $TOOLS_FILE…"
+  /usr/bin/tar -xzf "$TOOLS_ARCHIVE" -C "$TMP" >> "$LOG" 2>&1 || { warn "Не удалось распаковать $TOOLS_FILE"; return 1; }
   mkdir -p "$HOME/.subflow/bin"
   local b
   for b in ffmpeg whisper-cli; do
@@ -196,8 +194,8 @@ if [ "$INSTALL_TOOLS" = 1 ] && { [ -z "$FFMPEG" ] || [ -z "$WHISPER" ]; }; then
   fi
   FFMPEG="$(find_bin ffmpeg)"; WHISPER="$(find_bin whisper-cli whisper-cpp)"
 fi
-[ -n "$FFMPEG" ] && ok "ffmpeg: $FFMPEG" || { [ "$INSTALL_TOOLS" = 1 ] && fail "ffmpeg не установился. Проверь интернет и запусти установщик снова."; warn "ffmpeg не найден"; }
-[ -n "$WHISPER" ] && ok "whisper: $WHISPER" || { [ "$INSTALL_TOOLS" = 1 ] && fail "whisper не установился. Проверь интернет и запусти установщик снова."; warn "whisper не найден"; }
+[ -n "$FFMPEG" ] && ok "ffmpeg: $FFMPEG" || { [ "$INSTALL_TOOLS" = 1 ] && fail "ffmpeg не установился (см. журнал). Распакуй архив SubLee целиком и запусти установщик снова."; warn "ffmpeg не найден"; }
+[ -n "$WHISPER" ] && ok "whisper: $WHISPER" || { [ "$INSTALL_TOOLS" = 1 ] && fail "whisper не установился (см. журнал). Распакуй архив SubLee целиком и запусти установщик снова."; warn "whisper не найден"; }
 
 # ---------------------------------------------------------------- 4. модель
 step "4/5 Модель распознавания"

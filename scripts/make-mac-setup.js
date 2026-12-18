@@ -2,9 +2,12 @@
 /*
  * Архив установки SubLee для Mac из готовой (подписанной) сборки:
  *
- *   node scripts/make-mac-setup.js --release out/SubLee-update.zip --out out/SubLee-Setup-Mac-2.5.1.zip
+ *   node scripts/make-mac-setup.js --release out/SubLee-update.zip --tools <папка> --out out/SubLee-Setup-Mac-2.5.1.zip
  *
- * Внутри: SubLee-Setup-Mac/{install.command, uninstall.command, README.txt, SubFlow/…}.
+ * --tools: папка с sublee-tools-macos-arm64.tar.gz и sublee-tools-macos-x86_64.tar.gz (артефакты
+ * workflow «Mac tools» в GitHub Actions: ffmpeg и whisper-cli для Apple Silicon и Intel).
+ *
+ * Внутри: SubLee-Setup-Mac/{install.command, uninstall.command, README.txt, tools/…, SubFlow/…}.
  * Права записываются как в Unix (команды исполняемые), даже если архив собирается на Windows:
  * иначе «Архиватор» macOS распакует install.command без права на запуск.
  */
@@ -16,8 +19,15 @@ const AdmZip = require('adm-zip');
 function arg(name) { const i = process.argv.indexOf('--' + name); return i < 0 ? '' : process.argv[i + 1] || ''; }
 function die(m) { console.error('Ошибка: ' + m); process.exit(1); }
 
-const release = arg('release'), out = arg('out');
-if (!release || !out) die('нужны --release <SubLee-update.zip> и --out <SubLee-Setup-Mac-x.y.z.zip>');
+const release = arg('release'), out = arg('out'), tools = arg('tools');
+if (!release || !out || !tools) die('нужны --release <SubLee-update.zip>, --tools <папка с sublee-tools-macos-*.tar.gz> и --out <SubLee-Setup-Mac-x.y.z.zip>');
+const TOOLS = ['sublee-tools-macos-arm64.tar.gz', 'sublee-tools-macos-x86_64.tar.gz'];
+function findTool(name) {   // артефакт GitHub может лежать во вложенной папке с его именем
+  const direct = path.join(tools, name), nested = path.join(tools, name.replace(/\.tar\.gz$/, ''), name);
+  if (fs.existsSync(direct)) return direct;
+  if (fs.existsSync(nested)) return nested;
+  die('нет ' + name + ' в ' + tools);
+}
 const MAC = path.join(__dirname, '..', 'installer', 'mac');
 const TOP = 'SubLee-Setup-Mac/';
 const UNIX_MADE = 0x0314;                         // «создано в Unix», версия 2.0
@@ -51,6 +61,8 @@ for (const f of ['install.command', 'uninstall.command', 'README.txt']) {
   if (/\r\n/.test(data.toString('utf8'))) die(f + ': переводы строк Windows (CRLF) сломают скрипт на Mac');
   add(TOP + f, data, /\.command$/.test(f) ? MODE_EXEC : MODE_FILE);
 }
+add(TOP + 'tools/', Buffer.alloc(0), MODE_DIR);
+for (const t of TOOLS) add(TOP + 'tools/' + t, fs.readFileSync(findTool(t)), MODE_FILE);
 for (const e of ents) {
   if (e.isDirectory) continue;
   addDirs(e.entryName);

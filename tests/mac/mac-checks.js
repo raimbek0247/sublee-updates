@@ -75,6 +75,10 @@ async function main() {
   ok(!!d.ffmpeg, 'ffmpeg найден', d.ffmpeg || '');
   ok(!!d.whisper, 'whisper-cli найден', d.whisper || '');
   ok(!!d.model, 'модель найдена', d.model || '');
+  if (process.env.SUBLEE_EXPECT_BUNDLE === '1') {
+    const own = path.join(os.homedir(), '.subflow', 'bin');
+    ok(String(d.ffmpeg).indexOf(own) === 0 && String(d.whisper).indexOf(own) === 0, 'используются ffmpeg и whisper из архива SubLee (без Homebrew)', own);
+  }
 
   if (IS_MAC && d.ffmpeg && d.whisper && d.model) {
     section('Распознавание (как кнопка «Сделать субтитры»)');
