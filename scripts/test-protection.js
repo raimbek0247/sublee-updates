@@ -26,7 +26,7 @@ function ok(cond, name) { if (cond) { pass++; console.log('  ✓ ' + name); } el
 
 cp.execFileSync(process.execPath, [path.join(__dirname, 'sublee-keys.js'), 'keygen', KEYS], { stdio: 'ignore' });
 const licCfg = path.join(tmp, 'license-config.json');
-fs.writeFileSync(licCfg, JSON.stringify({ provider: 'sublee', serverUrl: 'https://down.test', serverUrls: ['https://lic.test'], buyUrl: 'https://example.com/buy', maxDevices: 3, graceDays: 7 }));
+fs.writeFileSync(licCfg, JSON.stringify({ provider: 'sublee', serverUrl: 'https://down.test', serverUrls: ['https://lic.test'], buyUrl: 'https://example.com/buy', maxDevices: 3, graceDays: 7, updateUrl: 'https://upd.test/update.json' }));
 cp.execFileSync(process.execPath, [path.join(__dirname, 'build-release.js'), '--src', SRC, '--keys', KEYS, '--license', licCfg, '--out', OUT], { stdio: 'inherit' });
 
 /* ---------------- сервер в памяти */
