@@ -1,0 +1,120 @@
+name: Mac tools (ffmpeg + whisper-cli)
+
+# Свои сборки ffmpeg и whisper-cli для Mac: Homebrew больше не выпускает готовые программы для Mac с Intel
+# (там они собираются из исходников часами), а покупателю не нужен ни Homebrew, ни пароль администратора.
+# Сборка: на каждый push этого файла. Публикация в GitHub Releases: тег mac-tools-N.
+# ffmpeg собирается только из LGPL-частей (+ LAME, тоже LGPL); исходники и ключи сборки — в README архива.
+on:
+  push:
+    paths: ['.github/workflows/mac-tools.yml']
+    tags: ['mac-tools-*']
+
+env:
+  LAME_VER: '3.100'
+  LAME_SHA: ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e
+  FFMPEG_TAG: n9.0.3
+  WHISPER_TAG: v1.9.6
+  MACOSX_DEPLOYMENT_TARGET: '12.0'
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            arch: arm64
+            ggml: -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON
+          - os: macos-15-intel
+            arch: x86_64
+            ggml: -DGGML_METAL=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - name: Система
+        run: sw_vers; uname -m; clang --version | head -1; cmake --version | head -1
+      - name: LAME (mp3 для распознавания через OpenAI)
+        run: |
+          P="$RUNNER_TEMP/prefix"; mkdir -p "$P" src && cd src
+          curl -fL --retry 5 -o lame.tar.gz "https://downloads.sourceforge.net/project/lame/lame/$LAME_VER/lame-$LAME_VER.tar.gz"
+          echo "$LAME_SHA  lame.tar.gz" | shasum -a 256 -c -
+          tar xzf lame.tar.gz && cd "lame-$LAME_VER"
+          sed -i '' '/lame_init_old/d' include/libmp3lame.sym
+          ./configure --prefix="$P" --disable-shared --enable-static --disable-frontend --disable-decoder >/dev/null
+          make -j"$(sysctl -n hw.ncpu)" >/dev/null && make install >/dev/null
+      - name: ffmpeg (только звук, LGPL)
+        run: |
+          P="$RUNNER_TEMP/prefix"; cd src
+          curl -fL --retry 5 -o ffmpeg.tar.gz "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$FFMPEG_TAG.tar.gz"
+          shasum -a 256 ffmpeg.tar.gz | tee ffmpeg.sha256
+          tar xzf ffmpeg.tar.gz && cd "FFmpeg-$FFMPEG_TAG"
+          ./configure --prefix="$P" --disable-shared --enable-static --disable-debug --disable-doc \
+            --disable-ffplay --disable-ffprobe --disable-network --disable-autodetect --disable-x86asm \
+            --disable-hwaccels --disable-devices --enable-indev=lavfi \
+            --disable-encoders --enable-encoder=pcm_s16le,pcm_f32le,libmp3lame \
+            --disable-muxers --enable-muxer=wav,mp3,null,pcm_s16le \
+            --enable-libmp3lame --extra-cflags="-I$P/include" --extra-ldflags="-L$P/lib" | tail -5
+          make -j"$(sysctl -n hw.ncpu)" >/dev/null && make install >/dev/null
+          "$P/bin/ffmpeg" -hide_banner -version | head -3
+      - name: whisper-cli
+        run: |
+          cd src
+          git clone -q --depth 1 --branch "$WHISPER_TAG" https://github.com/ggml-org/whisper.cpp
+          cd whisper.cpp
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF \
+            -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" ${{ matrix.ggml }} >/dev/null
+          cmake --build build -j"$(sysctl -n hw.ncpu)" --config Release --target whisper-cli >/dev/null
+          ls -l build/bin
+      - name: Архив
+        run: |
+          P="$RUNNER_TEMP/prefix"; D="$RUNNER_TEMP/sublee-tools"; mkdir -p "$D/licenses"
+          cp "$P/bin/ffmpeg" "$D/ffmpeg"
+          cp src/whisper.cpp/build/bin/whisper-cli "$D/whisper-cli"
+          strip "$D/ffmpeg" "$D/whisper-cli" || true
+          cp "src/FFmpeg-$FFMPEG_TAG/COPYING.LGPLv2.1" "$D/licenses/ffmpeg-LGPL-2.1.txt"
+          cp "src/lame-$LAME_VER/COPYING" "$D/licenses/lame-LGPL.txt"
+          cp src/whisper.cpp/LICENSE "$D/licenses/whisper.cpp-MIT.txt"
+          {
+            echo "SubLee tools for macOS (${{ matrix.arch }}), built by GitHub Actions: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "ffmpeg $FFMPEG_TAG  source: https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$FFMPEG_TAG.tar.gz (sha256 $(cut -d' ' -f1 src/ffmpeg.sha256))"
+            echo "  configure: see .github/workflows/mac-tools.yml in $GITHUB_REPOSITORY (LGPL only, no GPL/nonfree parts)"
+            echo "LAME $LAME_VER  source: https://downloads.sourceforge.net/project/lame/lame/$LAME_VER/lame-$LAME_VER.tar.gz (sha256 $LAME_SHA)"
+            echo "whisper.cpp $WHISPER_TAG  source: https://github.com/ggml-org/whisper.cpp/tree/$WHISPER_TAG"
+          } > "$D/README.txt"
+          chmod 755 "$D/ffmpeg" "$D/whisper-cli"
+          # только системные библиотеки: на Mac покупателя больше ничего нет
+          for b in ffmpeg whisper-cli; do
+            otool -L "$D/$b"
+            if otool -L "$D/$b" | tail -n +2 | grep -vE '^\s*(/usr/lib/|/System/Library/)'; then echo "::error::$b зависит от несистемной библиотеки"; exit 1; fi
+            lipo -archs "$D/$b"
+          done
+          "$D/ffmpeg" -nostdin -hide_banner -loglevel error -f lavfi -i "anullsrc=r=16000:cl=mono" -t 1 -c:a pcm_s16le "$RUNNER_TEMP/t.wav"
+          "$D/ffmpeg" -nostdin -hide_banner -loglevel error -i "$RUNNER_TEMP/t.wav" -c:a libmp3lame -b:a 48k "$RUNNER_TEMP/t.mp3"
+          "$D/whisper-cli" --help >/dev/null 2>&1 || "$D/whisper-cli" -h | head -3
+          tar -C "$RUNNER_TEMP" -czf "sublee-tools-macos-${{ matrix.arch }}.tar.gz" sublee-tools
+          shasum -a 256 "sublee-tools-macos-${{ matrix.arch }}.tar.gz" | tee "sublee-tools-macos-${{ matrix.arch }}.tar.gz.sha256"
+          ls -l sublee-tools-macos-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sublee-tools-macos-${{ matrix.arch }}
+          path: sublee-tools-macos-${{ matrix.arch }}.tar.gz*
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/mac-tools-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat *.sha256
+          gh release create "$GITHUB_REF_NAME" sublee-tools-macos-*.tar.gz* --repo "$GITHUB_REPOSITORY" \
+            --title "SubLee: ffmpeg и whisper для Mac ($GITHUB_REF_NAME)" \
+            --notes "Сборки для установщика SubLee на Mac (Apple Silicon и Intel). Ставятся install.command, вручную скачивать не нужно. $(cat *.sha256 | tr '\n' ' ')"
