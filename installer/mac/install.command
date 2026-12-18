@@ -166,7 +166,7 @@ TOOLS_ARCHIVE="${SUBLEE_TOOLS_DIR:-$SCRIPT_DIR/tools}/$TOOLS_FILE"
 
 install_bundle() {
   [ -n "$TOOLS_FILE" ] && [ -f "$TOOLS_ARCHIVE" ] || { warn "В архиве установки нет tools/$TOOLS_FILE"; return 1; }
-  say_ "  Ставлю ffmpeg и whisper из $TOOLS_FILE…"
+  say_ "  Ставлю ffmpeg и whisper из ${TOOLS_FILE}…"
   /usr/bin/tar -xzf "$TOOLS_ARCHIVE" -C "$TMP" >> "$LOG" 2>&1 || { warn "Не удалось распаковать $TOOLS_FILE"; return 1; }
   mkdir -p "$HOME/.subflow/bin"
   local b
