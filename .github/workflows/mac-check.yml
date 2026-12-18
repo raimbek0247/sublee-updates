@@ -1,0 +1,56 @@
+name: macOS check
+
+# Установщик и движок SubLee на настоящем Mac (без After Effects: его на раннерах GitHub нет).
+on:
+  push:
+    paths: ['installer/mac/**', 'tests/mac/**', 'scripts/make-mac-setup.js', '.github/workflows/mac-check.yml']
+  pull_request:
+    paths: ['installer/mac/**', 'tests/mac/**', 'scripts/make-mac-setup.js', '.github/workflows/mac-check.yml']
+  workflow_dispatch:
+    inputs:
+      build:
+        description: 'Сборка для проверки (путь к SubLee-update.zip в репозитории)'
+        default: 'tests/mac/SubLee-test-build.zip'
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]   # Apple Silicon и Intel
+    runs-on: ${{ matrix.os }}
+    env:
+      BUILD: ${{ github.event.inputs.build || 'tests/mac/SubLee-test-build.zip' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 16          # Node в панелях After Effects старый: проверяем на нём же
+      - name: Система
+        run: sw_vers; uname -m; node -v; which ffmpeg whisper-cli || true
+      - name: Архив установки для Mac (как у покупателя)
+        run: |
+          cd scripts && npm ci --silent && cd ..
+          node scripts/make-mac-setup.js --release "$BUILD" --out "$RUNNER_TEMP/SubLee-Setup-Mac.zip"
+          /usr/bin/ditto -x -k "$RUNNER_TEMP/SubLee-Setup-Mac.zip" "$RUNNER_TEMP/setup"
+          ls -l "$RUNNER_TEMP/setup/SubLee-Setup-Mac"
+          test -x "$RUNNER_TEMP/setup/SubLee-Setup-Mac/install.command"
+      - name: Установка (install.command, модель tiny для скорости)
+        run: bash "$RUNNER_TEMP/setup/SubLee-Setup-Mac/install.command" --yes --model tiny
+      - name: Проверки SubLee на macOS
+        run: node tests/mac/mac-checks.js "$HOME/Library/Application Support/Adobe/CEP/extensions/SubFlow"
+      - name: Повторная установка поверх (обновление вручную)
+        run: |
+          bash "$RUNNER_TEMP/setup/SubLee-Setup-Mac/install.command" --yes --model tiny
+          ls "$HOME/.subflow/backup"
+          test -f "$HOME/Library/Application Support/Adobe/CEP/extensions/SubFlow/index.html"
+      - name: Удаление
+        run: |
+          bash installer/mac/uninstall.command
+          test ! -d "$HOME/Library/Application Support/Adobe/CEP/extensions/SubFlow"
+      - name: Журнал установки
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: install-mac-log-${{ matrix.os }}
+          path: ~/.subflow/install-mac.log
